@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>PS Rao Mail</title>
+<style>
+:root{--bg:#0B1220;--card:#121b2e;--line:#22304d;--fg:#e8eefc;--mut:#8fa3c8;--acc:#2E6BFF;--red:#ff5d6c}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 Inter,system-ui,Segoe UI,Roboto,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+.btn{background:var(--acc);border:0;color:#fff;padding:8px 14px;border-radius:8px;cursor:pointer}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--mut)}
+.btn.danger{background:transparent;border:1px solid var(--line);color:var(--red)}
+input,textarea{background:#0e1627;border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%}
+#login{min-height:100%;display:grid;place-items:center}
+#login form{width:min(360px,92vw);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px}
+#login h1{font-size:18px;margin:0 0 4px}#login p{color:var(--mut);margin:0 0 18px}
+#login label{display:block;margin:12px 0 4px;color:var(--mut);font-size:12px}
+#err{color:var(--red);min-height:18px;margin-top:10px}
+#app{display:none;height:100%;grid-template-rows:52px 1fr}
+header{display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line)}
+header b{letter-spacing:.14em;color:var(--acc)}header .sp{flex:1}header span{color:var(--mut)}
+main{display:grid;grid-template-columns:minmax(280px,380px) 1fr;min-height:0}
+#list{border-right:1px solid var(--line);overflow:auto}
+.row{padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:hover,.row.sel{background:var(--card)}
+.row .t{display:flex;gap:8px}.row .f{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .d{color:var(--mut);font-size:12px}.row .s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .p{color:var(--mut);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row.unread .f,.row.unread .s{font-weight:700}
+#view{overflow:auto;padding:18px 22px}
+#view h2{margin:0 0 6px;font-size:18px}.meta{color:var(--mut);font-size:12px;margin-bottom:12px}
+.actions{display:flex;gap:8px;margin:10px 0 14px}
+iframe{width:100%;border:1px solid var(--line);border-radius:8px;background:#fff;min-height:420px}
+pre{white-space:pre-wrap;word-break:break-word;font:inherit}
+.att a{display:inline-block;margin:4px 8px 0 0;padding:4px 9px;border:1px solid var(--line);border-radius:6px;color:var(--fg);text-decoration:none}
+#compose{display:none;position:fixed;right:18px;bottom:18px;width:min(520px,96vw);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 12px 40px #0008}
+#compose input,#compose textarea{margin-bottom:8px}#compose textarea{height:220px;resize:vertical}
+.empty{color:var(--mut);padding:30px;text-align:center}
+@media(max-width:720px){main{grid-template-columns:1fr}#view{display:none}body.reading #list{display:none}body.reading #view{display:block}}
+</style>
+</head>
+<body>
+<div id="login">
+  <form id="lf">
+    <h1>PS Rao &amp; Associates</h1><p>Sign in to your mailbox</p>
+    <label>Email address</label><input id="u" placeholder="info@psrao.co.in" autocomplete="username" required>
+    <label>Password</label><input id="p" type="password" autocomplete="current-password" required>
+    <div id="err"></div>
+    <button class="btn" style="width:100%;margin-top:6px">Sign in</button>
+  </form>
+</div>
+
+<div id="app">
+  <header><b>PS RAO MAIL</b><span id="who"></span><span class="sp"></span>
+    <button class="btn" id="newBtn">New message</button>
+    <button class="btn ghost" id="refresh">Refresh</button>
+    <button class="btn ghost" id="out">Sign out</button></header>
+  <main><div id="list"></div><div id="view"><div class="empty">Select a message</div></div></main>
+</div>
+
+<div id="compose">
+  <input id="cto" placeholder="To (comma separated)"><input id="ccc" placeholder="Cc">
+  <input id="csub" placeholder="Subject"><textarea id="ctxt" placeholder="Message"></textarea>
+  <div style="display:flex;gap:8px;align-items:center"><button class="btn" id="send">Send</button>
+    <button class="btn ghost" id="cancel">Discard</button><span id="cmsg" style="color:var(--mut)"></span></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let box="",cur=null,images=false;
+async function api(path,opt={}){const r=await fetch("/api/mail/"+path,{credentials:"same-origin",...opt});
+  let d=null;try{d=await r.json()}catch{}if(!r.ok)throw Object.assign(new Error(d?.error||r.status),{status:r.status});return d}
+function fmt(t){const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):d.toLocaleDateString([],{day:"numeric",month:"short"})}
+async function enter(m){box=m;$("#who").textContent=m;$("#login").style.display="none";$("#app").style.display="grid";load()}
+async function load(){const l=$("#list");l.innerHTML='<div class="empty">Loading…</div>';
+  try{const d=await api("list");
+    l.innerHTML=d.messages.length?d.messages.map(m=>`<div class="row ${m.unread?"unread":""}" data-k="${m.k}">
+      <div class="t"><div class="f">${esc(m.f)}</div><div class="d">${fmt(m.d)}</div></div>
+      <div class="s">${m.a?"📎 ":""}${esc(m.s)}</div><div class="p">${esc(m.p)}</div></div>`).join(""):'<div class="empty">Inbox is empty</div>';
+    l.querySelectorAll(".row").forEach(r=>r.onclick=()=>open(r.dataset.k,r));
+  }catch(e){if(e.status===401)location.reload();else l.innerHTML='<div class="empty">'+esc(e.message)+"</div>"}}
+async function open(k,row){document.querySelectorAll(".row").forEach(r=>r.classList.remove("sel"));row?.classList.add("sel");row?.classList.remove("unread");
+  document.body.classList.add("reading");const v=$("#view");v.innerHTML='<div class="empty">Loading…</div>';
+  try{const m=await api("message?k="+k);cur={k,m};images=false;render()}catch(e){v.innerHTML='<div class="empty">'+esc(e.message)+"</div>"}}
+function addr(a){return a?(Array.isArray(a)?a:[a]).map(x=>x.name?`${esc(x.name)} &lt;${esc(x.address)}&gt;`:esc(x.address)).join(", "):""}
+function render(){const {k,m}=cur,id=k.split(":")[1],v=$("#view");
+  const csp=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:${images?" https:":""}">`;
+  const body=m.html?`<iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" srcdoc="${esc(csp+'<base target=_blank>'+m.html)}"></iframe>
+     ${images?"":'<div class="meta">Remote images are blocked. <a href="#" id="img" style="color:var(--acc)">Load images</a></div>'}`:`<pre>${esc(m.text||"")}</pre>`;
+  v.innerHTML=`<button class="btn ghost" id="back" style="display:none">← Back</button>
+   <h2>${esc(m.subject||"(no subject)")}</h2>
+   <div class="meta">From ${addr(m.from)}<br>To ${addr(m.to)}${m.cc?.length?"<br>Cc "+addr(m.cc):""}<br>${m.date?new Date(m.date).toLocaleString():""}</div>
+   <div class="actions"><button class="btn" id="reply">Reply</button><button class="btn danger" id="del">Delete</button></div>${body}
+   <div class="att">${(m.attachments||[]).map(a=>`<a href="/api/mail/attachment?id=${id}&n=${a.n}&name=${encodeURIComponent(a.name)}">📎 ${esc(a.name)} (${Math.ceil(a.size/1024)} KB)</a>`).join("")}</div>`;
+  if(matchMedia("(max-width:720px)").matches){const b=$("#back");b.style.display="inline-block";b.onclick=()=>document.body.classList.remove("reading")}
+  $("#img")?.addEventListener("click",e=>{e.preventDefault();images=true;render()});
+  $("#del").onclick=async()=>{if(!confirm("Delete this message?"))return;await api("message?k="+k,{method:"DELETE"});v.innerHTML='<div class="empty">Deleted</div>';document.body.classList.remove("reading");load()};
+  $("#reply").onclick=()=>{const f=m.replyTo?.[0]||m.from;compose(f?.address||"","Re: "+(m.subject||"").replace(/^re:\s*/i,""),"\n\n— On "+(m.date?new Date(m.date).toLocaleString():"")+", "+(m.from?.name||m.from?.address||"")+" wrote:\n> "+(m.text||"").split("\n").slice(0,40).join("\n> "),m.messageId)}}
+let replyId="";
+function compose(to="",sub="",txt="",inReply=""){replyId=inReply||"";$("#cto").value=to;$("#ccc").value="";$("#csub").value=sub;$("#ctxt").value=txt;$("#cmsg").textContent="";$("#compose").style.display="block"}
+$("#newBtn").onclick=()=>compose();$("#cancel").onclick=()=>$("#compose").style.display="none";$("#refresh").onclick=load;
+$("#send").onclick=async()=>{$("#cmsg").textContent="Sending…";try{await api("send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({to:$("#cto").value,cc:$("#ccc").value,subject:$("#csub").value,text:$("#ctxt").value,inReplyTo:replyId})});$("#compose").style.display="none"}catch(e){$("#cmsg").textContent=e.message}};
+$("#out").onclick=async()=>{await api("logout",{method:"POST"});location.reload()};
+$("#lf").onsubmit=async e=>{e.preventDefault();$("#err").textContent="";try{const d=await api("login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user:$("#u").value,password:$("#p").value})});enter(d.mailbox)}catch(x){$("#err").textContent=x.message}};
+api("me").then(d=>enter(d.mailbox)).catch(()=>{});
+setInterval(()=>{if(box&&!document.hidden)load()},120000);
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+name = "psrao-mail"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+account_id = "f6df735c44b99a32e636360f9aded039"
+
+[[kv_namespaces]]
+binding = "MAILKV"
+id = "63364265b8c3467bb51fb00932df5957"
+
+[[r2_buckets]]
+binding = "MAILBOX"
+bucket_name = "psrao-mail"

@@ -22,3 +22,12 @@ id = "d2855f7c0cf6426e96890b8857f2c16d"
 [[r2_buckets]]
 binding = "MEDIA"
 bucket_name = "psrao-media"
+
+# Webmail (functions/api/mail/*): inbox index + users, and raw messages/attachments. Filled by the psrao-mail Email Worker (mail-worker/).
+[[kv_namespaces]]
+binding = "MAILKV"
+id = "63364265b8c3467bb51fb00932df5957"
+
+[[r2_buckets]]
+binding = "MAILBOX"
+bucket_name = "psrao-mail"
