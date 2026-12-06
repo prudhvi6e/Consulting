@@ -1,3 +1,6 @@
+/DEMO    /demo/    301
+/DEMO/   /demo/    301
+/demo    /demo/    301
 # SPA fallback: serve index.html for client-side routes (wouter).
 # Static assets and /api/* Pages Functions are matched before this rule.
 /*    /index.html   200
